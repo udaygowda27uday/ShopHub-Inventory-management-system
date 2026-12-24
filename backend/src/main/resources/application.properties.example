@@ -25,3 +25,6 @@ server.port=8080
 # ============================================
 jwt.secret=CHANGE_THIS_TO_A_LONG_RANDOM_SECRET
 jwt.expiration-ms=86400000
+# Actuator health endpoint for Docker monitoring
+management.endpoints.web.exposure.include=health
+management.endpoint.health.show-details=never

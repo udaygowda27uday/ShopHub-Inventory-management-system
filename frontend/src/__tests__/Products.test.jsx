@@ -1,6 +1,5 @@
-import React from 'react';
+
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { BrowserRouter } from 'react-router-dom';
 
@@ -16,7 +15,11 @@ vi.mock('../api/axiosClient', () => ({
 
 // Mock AuthContext
 vi.mock('../context/AuthContext', () => ({
-  useAuth: () => ({ userRole: 'ADMIN', userEmail: 'admin@test.com', isAuthenticated: true })
+  useAuth: () => ({
+    userRole: 'ADMIN',
+    userEmail: 'admin@test.com',
+    isAuthenticated: true
+  })
 }));
 
 import axiosClient from '../api/axiosClient';
@@ -24,23 +27,39 @@ import Products from '../pages/Products';
 
 const mockProducts = [
   {
-    id: 1, sku: 'SKU-001', name: 'Test Product', barcode: '1234567890',
-    category: { id: 1, name: 'Electronics' }, unit: 'pcs',
-    currentQuantity: 5, minStockThreshold: 10, isActive: true
+    id: 1,
+    sku: 'SKU-001',
+    name: 'Test Product',
+    barcode: '1234567890',
+    category: { id: 1, name: 'Electronics' },
+    unit: 'pcs',
+    currentQuantity: 5,
+    minStockThreshold: 10,
+    isActive: true
   },
   {
-    id: 2, sku: 'SKU-002', name: 'Well Stocked',
-    category: { id: 1, name: 'Electronics' }, unit: 'pcs',
-    currentQuantity: 100, minStockThreshold: 10, isActive: true
+    id: 2,
+    sku: 'SKU-002',
+    name: 'Well Stocked',
+    category: { id: 1, name: 'Electronics' },
+    unit: 'pcs',
+    currentQuantity: 100,
+    minStockThreshold: 10,
+    isActive: true
   }
 ];
 
-const mockCategories = [{ id: 1, name: 'Electronics' }];
+const mockCategories = [
+  { id: 1, name: 'Electronics' }
+];
 
 describe('Products page', () => {
   beforeEach(() => {
     axiosClient.get.mockImplementation((url) => {
-      if (url.includes('categories')) return Promise.resolve({ data: mockCategories });
+      if (url.includes('categories')) {
+        return Promise.resolve({ data: mockCategories });
+      }
+
       return Promise.resolve({ data: mockProducts });
     });
   });
@@ -48,7 +67,11 @@ describe('Products page', () => {
   afterEach(() => vi.clearAllMocks());
 
   it('renders the products table', async () => {
-    render(<BrowserRouter><Products /></BrowserRouter>);
+    render(
+      <BrowserRouter>
+        <Products />
+      </BrowserRouter>
+    );
 
     await waitFor(() => {
       expect(screen.getByText('Test Product')).toBeInTheDocument();
@@ -57,7 +80,11 @@ describe('Products page', () => {
   });
 
   it('shows SKU column', async () => {
-    render(<BrowserRouter><Products /></BrowserRouter>);
+    render(
+      <BrowserRouter>
+        <Products />
+      </BrowserRouter>
+    );
 
     await waitFor(() => {
       expect(screen.getByText('SKU-001')).toBeInTheDocument();
@@ -65,11 +92,15 @@ describe('Products page', () => {
   });
 
   it('highlights low-stock product in red or with indicator', async () => {
-    render(<BrowserRouter><Products /></BrowserRouter>);
+    render(
+      <BrowserRouter>
+        <Products />
+      </BrowserRouter>
+    );
 
     await waitFor(() => {
-      // The product with qty=5 < threshold=10 should have some low-stock visual
-      // We just check it renders without error
+      // The product with qty=5 < threshold=10 should have some low-stock visual.
+      // We check that it renders without error.
       expect(screen.getByText('Test Product')).toBeInTheDocument();
     });
   });

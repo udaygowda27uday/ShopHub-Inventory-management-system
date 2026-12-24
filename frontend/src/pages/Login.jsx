@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
@@ -7,6 +8,7 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -15,10 +17,14 @@ export default function Login() {
     setError('');
 
     try {
-      const response = await axiosClient.post('/auth/login', { email, password });
+      const response = await axiosClient.post('/auth/login', {
+        email,
+        password,
+      });
+
       login(response.data.token);
       navigate('/dashboard');
-    } catch (err) {
+    } catch {
       setError('Invalid email or password');
     }
   };
@@ -29,14 +35,20 @@ export default function Login() {
         <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
           Inventory Management System
         </h2>
-        <p className="mt-2 text-center text-sm text-gray-600">Sign in to your account</p>
+
+        <p className="mt-2 text-center text-sm text-gray-600">
+          Sign in to your account
+        </p>
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
           <form className="space-y-6" onSubmit={handleSubmit}>
             <div>
-              <label className="block text-sm font-medium text-gray-700">Email address</label>
+              <label className="block text-sm font-medium text-gray-700">
+                Email address
+              </label>
+
               <div className="mt-1">
                 <input
                   type="email"
@@ -49,7 +61,10 @@ export default function Login() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700">Password</label>
+              <label className="block text-sm font-medium text-gray-700">
+                Password
+              </label>
+
               <div className="mt-1">
                 <input
                   type="password"

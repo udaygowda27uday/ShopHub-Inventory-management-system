@@ -99,7 +99,8 @@ public class SecurityConfig {
                 // Public authentication endpoints
                 .requestMatchers(
                     "/api/auth/register",
-                    "/api/auth/login"
+                    "/api/auth/login",
+                    "/actuator/health"
                 ).permitAll()
 
                 // Admin-only endpoint
@@ -148,7 +149,7 @@ public class SecurityConfig {
             new org.springframework.web.cors.CorsConfiguration();
 
         configuration.setAllowedOrigins(
-            java.util.List.of("http://localhost:5173")
+            java.util.List.of("http://localhost:5173", "http://localhost:8081")
         );
 
         configuration.setAllowedMethods(

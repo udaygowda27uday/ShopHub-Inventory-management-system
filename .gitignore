@@ -26,3 +26,4 @@ application.properties
 # Build output
 backend/target/
 frontend/node_modules/
+inventory_backup_before_recovery.sql
