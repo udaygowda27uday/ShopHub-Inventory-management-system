@@ -13,7 +13,6 @@ pipeline {
     }
 
     stages {
-
         stage('Checkout') {
             steps {
                 echo 'Checking out ShopHub source code'
@@ -27,9 +26,9 @@ pipeline {
                     docker run --rm \
                       --memory=1g \
                       --cpus=1.0 \
-                      -v "$WORKSPACE:/workspace" \
+                      -v shophub_jenkins_data:/var/jenkins_home \
                       -v /var/run/docker.sock:/var/run/docker.sock \
-                      -w /workspace \
+                      -w "$WORKSPACE" \
                       -e DOCKER_HOST=unix:///var/run/docker.sock \
                       -e JWT_SECRET=test-secret-key-for-ci-only \
                       -e MAVEN_OPTS="-Xmx512m" \
@@ -45,8 +44,8 @@ pipeline {
                     docker run --rm \
                       --memory=768m \
                       --cpus=1.0 \
-                      -v "$WORKSPACE:/workspace" \
-                      -w /workspace/frontend \
+                      -v shophub_jenkins_data:/var/jenkins_home \
+                      -w "$WORKSPACE/frontend" \
                       node:20-alpine \
                       sh -c "npm ci && npm run lint && npm test -- --run && npm run build"
                 '''
