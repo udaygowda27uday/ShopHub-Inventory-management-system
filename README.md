@@ -114,3 +114,5 @@ Repository
 Entity
     ↓
 MySQL
+
+Jenkins webhook integration test - 28 December 2026
