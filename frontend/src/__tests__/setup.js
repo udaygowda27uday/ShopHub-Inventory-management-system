@@ -5,15 +5,15 @@ globalThis.React = React
 
 const storage = new Map()
 
-globalThis.localStorage = {
+const localStorageMock = {
   getItem(key) {
-    return storage.has(key) ? storage.get(key) : null
+    return storage.has(String(key)) ? storage.get(String(key)) : null
   },
   setItem(key, value) {
     storage.set(String(key), String(value))
   },
   removeItem(key) {
-    storage.delete(key)
+    storage.delete(String(key))
   },
   clear() {
     storage.clear()
@@ -25,3 +25,8 @@ globalThis.localStorage = {
     return Array.from(storage.keys())[index] ?? null
   },
 }
+
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: localStorageMock,
+})

@@ -1,16 +1,19 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { vi } from 'vitest'
 
-// Mock the @zxing/browser module
-vi.mock('@zxing/browser', () => ({
-  BrowserMultiFormatReader: vi.fn().mockImplementation(() => ({
-    listVideoInputDevices: vi.fn().mockResolvedValue([
+vi.mock('@zxing/browser', () => {
+  class BrowserMultiFormatReader {
+    listVideoInputDevices = vi.fn().mockResolvedValue([
       { deviceId: 'cam-1', label: 'Test Camera' },
-    ]),
-    decodeFromVideoDevice: vi.fn(),
-    reset: vi.fn(),
-  })),
-}))
+    ])
+
+    decodeFromVideoDevice = vi.fn()
+
+    reset = vi.fn()
+  }
+
+  return { BrowserMultiFormatReader }
+})
 
 import BarcodeScanner from '../components/BarcodeScanner'
 
