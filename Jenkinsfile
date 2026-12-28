@@ -50,7 +50,7 @@ pipeline {
                       --cpus=1.0 \
                       -v shophub_jenkins_data:/var/jenkins_home \
                       -w "$WORKSPACE/frontend" \
-                      node:20-alpine \
+                      node:24-alpine \
                       sh -c "npm ci && npm run lint && npm test -- --run && npm run build"
                 '''
             }
