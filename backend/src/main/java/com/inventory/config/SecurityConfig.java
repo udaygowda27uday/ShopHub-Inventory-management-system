@@ -149,8 +149,13 @@ public class SecurityConfig {
             new org.springframework.web.cors.CorsConfiguration();
 
         configuration.setAllowedOrigins(
-            java.util.List.of("http://localhost:5173", "http://localhost:8081")
-        );
+    java.util.List.of(
+        "http://localhost:5173",
+        "http://localhost:8081",
+        "http://localhost:18080",
+        "http://15.207.247.77"
+    )
+);
 
         configuration.setAllowedMethods(
             java.util.List.of(
