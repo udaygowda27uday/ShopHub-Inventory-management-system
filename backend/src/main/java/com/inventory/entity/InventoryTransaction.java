@@ -1,3 +1,4 @@
+
 package com.inventory.entity;
 
 import jakarta.persistence.*;
@@ -24,6 +25,13 @@ public class InventoryTransaction {
     @JoinColumn(name = "product_id", nullable = false)
     @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private Product product;
+
+    // Warehouse associated with this transaction.
+    // Nullable to preserve existing transaction records.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "warehouse_id")
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+    private Warehouse warehouse;
 
     @Column(nullable = false, length = 20)
     private String type;
