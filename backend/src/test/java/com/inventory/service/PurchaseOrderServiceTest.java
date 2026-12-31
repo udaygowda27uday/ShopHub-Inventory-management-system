@@ -40,6 +40,12 @@ class PurchaseOrderServiceTest {
     @Mock
     private InventoryTransactionRepository inventoryTransactionRepository;
 
+    @Mock
+    private WarehouseStockRepository warehouseStockRepository;
+
+    @Mock
+    private WarehouseRepository warehouseRepository;
+
     @InjectMocks
     private PurchaseOrderService purchaseOrderService;
 
@@ -165,4 +171,58 @@ class PurchaseOrderServiceTest {
         List<PurchaseOrder> result = purchaseOrderService.getOrdersByStatus("DRAFT");
         assertThat(result).hasSize(1);
     }
+
+    @Test
+void receiveItems_updatesGlobalAndWarehouseStock() {
+    // Arrange
+    Warehouse warehouse = new Warehouse();
+    warehouse.setId(1L);
+    warehouse.setIsDefault(true);
+
+    PurchaseOrder approvedOrder = new PurchaseOrder();
+    approvedOrder.setId(1L);
+    approvedOrder.setStatus("APPROVED");
+
+    PurchaseOrderItem poItem = new PurchaseOrderItem();
+    poItem.setId(1L);
+    poItem.setPurchaseOrder(approvedOrder);
+    poItem.setProduct(testProduct);
+    poItem.setQuantityOrdered(50);
+    poItem.setQuantityReceived(0);
+
+    when(purchaseOrderRepository.findById(1L))
+            .thenReturn(Optional.of(approvedOrder));
+    when(userRepository.findById(1L))
+            .thenReturn(Optional.of(testUser));
+    when(warehouseRepository.findByIsDefaultTrue())
+            .thenReturn(Optional.of(warehouse));
+    when(purchaseOrderItemRepository.findById(1L))
+            .thenReturn(Optional.of(poItem));
+    when(warehouseStockRepository.findByWarehouseIdAndProductId(1L, 1L))
+            .thenReturn(Optional.empty());
+    when(purchaseOrderItemRepository.findByPurchaseOrderId(1L))
+            .thenReturn(List.of(poItem));
+    when(purchaseOrderRepository.save(any(PurchaseOrder.class)))
+            .thenAnswer(i -> i.getArgument(0));
+
+    // Act: receive 10 units
+    PurchaseOrder result = purchaseOrderService.receiveItems(
+            1L,
+            List.of(new PurchaseOrderService.ReceiveItemRequest(1L, 10)),
+            1L
+    );
+
+    // Assert
+    assertThat(testProduct.getCurrentQuantity()).isEqualTo(110);
+    assertThat(poItem.getQuantityReceived()).isEqualTo(10);
+    assertThat(result.getStatus()).isEqualTo("PARTIALLY_RECEIVED");
+
+    verify(warehouseStockRepository).save(argThat(stock ->
+            stock.getWarehouse().getId().equals(1L)
+                    && stock.getProduct().getId().equals(1L)
+                    && stock.getCurrentQuantity() == 10
+    ));
+
+    verify(inventoryTransactionRepository).save(any(InventoryTransaction.class));
+}
 }
