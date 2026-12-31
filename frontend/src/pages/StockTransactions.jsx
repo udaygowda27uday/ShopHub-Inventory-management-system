@@ -1,11 +1,12 @@
-
 import { useState, useEffect } from 'react';
 import axiosClient from '../api/axiosClient';
 import BarcodeScanner from '../components/BarcodeScanner';
 
 export default function StockTransactions() {
   const [products, setProducts] = useState([]);
+  const [warehouses, setWarehouses] = useState([]);
   const [productId, setProductId] = useState('');
+  const [warehouseId, setWarehouseId] = useState('');
   const [quantity, setQuantity] = useState('');
   const [type, setType] = useState('STOCK_IN');
   const [reason, setReason] = useState('');
@@ -23,24 +24,42 @@ export default function StockTransactions() {
 
     const init = async () => {
       try {
-        const prodRes = await axiosClient.get('/products');
+        const [prodRes, warehouseRes, txnRes] = await Promise.all([
+          axiosClient.get('/products'),
+          axiosClient.get('/warehouses'),
+          axiosClient.get('/inventory-transactions')
+        ]);
 
-        const txnRes = await axiosClient.get('/inventory-transactions');
+        if (!active) return;
 
-        if (active) {
-          setProducts(prodRes.data);
-          setPendingAdjustments(
-            txnRes.data.filter(
-              t =>
-                t.status === 'PENDING' &&
-                t.type !== 'STOCK_IN' &&
-                t.type !== 'STOCK_OUT'
-            )
-          );
+        const productList = Array.isArray(prodRes.data) ? prodRes.data : [];
+        const warehouseList = Array.isArray(warehouseRes.data)
+          ? warehouseRes.data
+          : [];
+        const transactions = Array.isArray(txnRes.data) ? txnRes.data : [];
+
+        setProducts(productList);
+        setWarehouses(warehouseList);
+
+        // Preselect the default warehouse when one is available.
+        const defaultWarehouse = warehouseList.find(w => w.isDefault === true);
+        if (defaultWarehouse) {
+          setWarehouseId(String(defaultWarehouse.id));
+        } else if (warehouseList.length > 0) {
+          setWarehouseId(String(warehouseList[0].id));
         }
+
+        setPendingAdjustments(
+          transactions.filter(
+            t =>
+              (t.status === 'PENDING' || t.status === 'PENDING_APPROVAL') &&
+              t.type !== 'STOCK_IN' &&
+              t.type !== 'STOCK_OUT'
+          )
+        );
       } catch {
         if (active) {
-          setError('Failed to load initial data');
+          setError('Failed to load initial data. Please refresh the page.');
         }
       }
     };
@@ -52,7 +71,7 @@ export default function StockTransactions() {
     };
   }, []);
 
-  const fetchHistory = async (id) => {
+  const fetchHistory = async id => {
     if (!id) {
       setHistory([]);
       return;
@@ -64,7 +83,7 @@ export default function StockTransactions() {
       const res = await axiosClient.get(
         `/inventory-transactions/product/${id}`
       );
-      setHistory(res.data);
+      setHistory(Array.isArray(res.data) ? res.data : []);
     } catch {
       setHistory([]);
     } finally {
@@ -72,16 +91,33 @@ export default function StockTransactions() {
     }
   };
 
-  const handleProductChange = (e) => {
+  const handleProductChange = e => {
     const id = e.target.value;
     setProductId(id);
     fetchHistory(id);
   };
 
-  const handleTransaction = async (e) => {
+  const handleTransaction = async e => {
     e.preventDefault();
     setError('');
     setMessage('');
+
+    if (!productId) {
+      setError('Please select a product.');
+      return;
+    }
+
+    if (!quantity || Number(quantity) <= 0) {
+      setError('Quantity must be greater than zero.');
+      return;
+    }
+
+    const isStockMovement = type === 'STOCK_IN' || type === 'STOCK_OUT';
+
+    if (isStockMovement && !warehouseId) {
+      setError('Please select a warehouse.');
+      return;
+    }
 
     try {
       let endpoint = '/inventory-transactions/stock-in';
@@ -93,6 +129,9 @@ export default function StockTransactions() {
 
       if (type === 'STOCK_OUT') {
         endpoint = '/inventory-transactions/stock-out';
+        payload.warehouseId = Number(warehouseId);
+      } else if (type === 'STOCK_IN') {
+        payload.warehouseId = Number(warehouseId);
       } else if (
         type === 'ADJUSTMENT' ||
         type === 'DAMAGED' ||
@@ -100,7 +139,7 @@ export default function StockTransactions() {
       ) {
         endpoint = '/inventory-transactions/adjustment';
         payload.adjustmentType = type;
-        payload.reason = reason;
+        payload.reason = reason.trim();
       }
 
       await axiosClient.post(endpoint, payload);
@@ -109,45 +148,48 @@ export default function StockTransactions() {
       setQuantity('');
       setReason('');
 
-      fetchHistory(productId);
+      await fetchHistory(productId);
 
       const txnRes = await axiosClient.get('/inventory-transactions');
+      const transactions = Array.isArray(txnRes.data) ? txnRes.data : [];
 
       setPendingAdjustments(
-        txnRes.data.filter(
+        transactions.filter(
           t =>
-            t.status === 'PENDING' &&
+            (t.status === 'PENDING' || t.status === 'PENDING_APPROVAL') &&
             t.type !== 'STOCK_IN' &&
             t.type !== 'STOCK_OUT'
         )
       );
+
+      // Refresh products so the quantity shown in the product dropdown is current.
+      const prodRes = await axiosClient.get('/products');
+      setProducts(Array.isArray(prodRes.data) ? prodRes.data : []);
     } catch (err) {
       setError(err.response?.data?.message || 'Transaction failed');
     }
   };
 
-  const handleScan = async (code) => {
+  const handleScan = async code => {
     setShowScanner(false);
 
     try {
       const res = await axiosClient.get(
-        `/products/by-barcode?code=${code}`
+        `/products/by-barcode?code=${encodeURIComponent(code)}`
       );
 
       if (res.data) {
-        setProductId(res.data.id.toString());
-        fetchHistory(res.data.id);
+        const id = res.data.id.toString();
+        setProductId(id);
+        await fetchHistory(id);
       }
     } catch {
-      setError('Product not found for barcode: ' + code);
+      setError(`Product not found for barcode: ${code}`);
     }
   };
 
-  const needsReason = [
-    'ADJUSTMENT',
-    'DAMAGED',
-    'LOST'
-  ].includes(type);
+  const needsReason = ['ADJUSTMENT', 'DAMAGED', 'LOST'].includes(type);
+  const needsWarehouse = type === 'STOCK_IN' || type === 'STOCK_OUT';
 
   const selectedProduct = products.find(
     p => p.id.toString() === productId
@@ -230,6 +272,37 @@ export default function StockTransactions() {
                 </select>
               </div>
 
+              {needsWarehouse && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Warehouse *
+                  </label>
+
+                  <select
+                    required
+                    value={warehouseId}
+                    onChange={e => setWarehouseId(e.target.value)}
+                    disabled={warehouses.length === 0}
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
+                  >
+                    <option value="">Select warehouse...</option>
+
+                    {warehouses.map(warehouse => (
+                      <option key={warehouse.id} value={warehouse.id}>
+                        {warehouse.code} - {warehouse.name}
+                        {warehouse.isDefault ? ' (Default)' : ''}
+                      </option>
+                    ))}
+                  </select>
+
+                  {warehouses.length === 0 && (
+                    <p className="text-xs text-red-600 mt-1">
+                      No active warehouses are available. Add or activate a warehouse first.
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Quantity *
@@ -239,6 +312,7 @@ export default function StockTransactions() {
                   type="number"
                   required
                   min="1"
+                  step="1"
                   value={quantity}
                   onChange={e => setQuantity(e.target.value)}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -263,7 +337,12 @@ export default function StockTransactions() {
 
               <button
                 type="submit"
-                disabled={!productId || !quantity}
+                disabled={
+                  !productId ||
+                  !quantity ||
+                  Number(quantity) <= 0 ||
+                  (needsWarehouse && !warehouseId)
+                }
                 className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50 mt-2 font-medium"
               >
                 Record Transaction

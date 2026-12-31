@@ -1,3 +1,4 @@
+
 package com.inventory.controller;
 
 import com.inventory.entity.InventoryTransaction;
@@ -22,7 +23,9 @@ public class InventoryTransactionController {
     private final UserRepository userRepository;
 
     @Autowired
-    public InventoryTransactionController(InventoryTransactionService transactionService, UserRepository userRepository) {
+    public InventoryTransactionController(
+            InventoryTransactionService transactionService,
+            UserRepository userRepository) {
         this.transactionService = transactionService;
         this.userRepository = userRepository;
     }
@@ -34,46 +37,88 @@ public class InventoryTransactionController {
     }
 
     @PostMapping("/stock-in")
-    public ResponseEntity<InventoryTransaction> stockIn(@RequestBody StockRequest request, Authentication authentication) {
+    public ResponseEntity<InventoryTransaction> stockIn(
+            @RequestBody StockRequest request,
+            Authentication authentication) {
+
         User user = getCurrentUser(authentication);
+
         InventoryTransaction txn = transactionService.recordStockIn(
-                request.productId(), request.quantity(), user.getId(), request.referencePurchaseOrderId());
+                request.productId(),
+                request.quantity(),
+                user.getId(),
+                request.warehouseId(),
+                request.referencePurchaseOrderId()
+        );
+
         return ResponseEntity.status(HttpStatus.CREATED).body(txn);
     }
 
     @PostMapping("/stock-out")
-    public ResponseEntity<InventoryTransaction> stockOut(@RequestBody StockRequest request, Authentication authentication) {
+    public ResponseEntity<InventoryTransaction> stockOut(
+            @RequestBody StockRequest request,
+            Authentication authentication) {
+
         User user = getCurrentUser(authentication);
+
         InventoryTransaction txn = transactionService.recordStockOut(
-                request.productId(), request.quantity(), user.getId());
+                request.productId(),
+                request.quantity(),
+                user.getId(),
+                request.warehouseId()
+        );
+
         return ResponseEntity.status(HttpStatus.CREATED).body(txn);
     }
 
     @PostMapping("/adjustment")
-    public ResponseEntity<InventoryTransaction> requestAdjustment(@RequestBody AdjustmentRequest request, Authentication authentication) {
+    public ResponseEntity<InventoryTransaction> requestAdjustment(
+            @RequestBody AdjustmentRequest request,
+            Authentication authentication) {
+
         User user = getCurrentUser(authentication);
+
         InventoryTransaction txn = transactionService.requestAdjustment(
-                request.productId(), request.type(), request.quantity(), user.getId(), request.reason());
+                request.productId(),
+                request.type(),
+                request.quantity(),
+                user.getId(),
+                request.reason()
+        );
+
         return ResponseEntity.status(HttpStatus.CREATED).body(txn);
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     @PatchMapping("/{id}/approve")
-    public ResponseEntity<InventoryTransaction> approve(@PathVariable Long id, Authentication authentication) {
+    public ResponseEntity<InventoryTransaction> approve(
+            @PathVariable Long id,
+            Authentication authentication) {
+
         User user = getCurrentUser(authentication);
-        return ResponseEntity.ok(transactionService.approveAdjustment(id, user.getId()));
+        return ResponseEntity.ok(
+                transactionService.approveAdjustment(id, user.getId())
+        );
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     @PatchMapping("/{id}/reject")
-    public ResponseEntity<InventoryTransaction> reject(@PathVariable Long id, Authentication authentication) {
+    public ResponseEntity<InventoryTransaction> reject(
+            @PathVariable Long id,
+            Authentication authentication) {
+
         User user = getCurrentUser(authentication);
-        return ResponseEntity.ok(transactionService.rejectAdjustment(id, user.getId()));
+        return ResponseEntity.ok(
+                transactionService.rejectAdjustment(id, user.getId())
+        );
     }
 
     @GetMapping("/product/{productId}")
-    public ResponseEntity<List<InventoryTransaction>> getHistory(@PathVariable Long productId) {
-        return ResponseEntity.ok(transactionService.getHistoryForProduct(productId));
+    public ResponseEntity<List<InventoryTransaction>> getHistory(
+            @PathVariable Long productId) {
+        return ResponseEntity.ok(
+                transactionService.getHistoryForProduct(productId)
+        );
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
@@ -83,10 +128,21 @@ public class InventoryTransactionController {
     }
 
     @GetMapping
-    public ResponseEntity<java.util.List<InventoryTransaction>> getAllTransactions() {
+    public ResponseEntity<List<InventoryTransaction>> getAllTransactions() {
         return ResponseEntity.ok(transactionService.getAllTransactions());
     }
 
-    public record StockRequest(Long productId, Integer quantity, Long referencePurchaseOrderId) {}
-    public record AdjustmentRequest(Long productId, String type, Integer quantity, String reason) {}
+    public record StockRequest(
+            Long productId,
+            Integer quantity,
+            Long warehouseId,
+            Long referencePurchaseOrderId
+    ) {}
+
+    public record AdjustmentRequest(
+            Long productId,
+            String type,
+            Integer quantity,
+            String reason
+    ) {}
 }
